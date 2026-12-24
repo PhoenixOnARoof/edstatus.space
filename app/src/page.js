@@ -59,7 +59,7 @@ const gameDate = (d) => `${d.getUTCDate()} ${d.toLocaleString('en-GB', { month: 
 
 const incident = (i) => `<article><h3>${esc(i.title)}</h3>
 <p class="meta">${utc(i.started_at)}${est(i.started_estimated)} to ${i.resolved_at ? utc(i.resolved_at) + est(i.resolved_estimated) : 'ongoing'} · ${esc(i.severity)} · ${esc(i.status)}</p>
-<p>${esc(i.summary)}</p>${i.updates.length ? `<details><summary>${i.updates.length} update${i.updates.length === 1 ? '' : 's'}</summary>${i.updates.map((u) => `<p><small>${utc(u.posted_at)} · ${esc(u.author)}</small><br>${esc(u.body)}</p>`).join('')}</details>` : ''}
+<p>${esc(i.summary)}</p>${i.updates.length ? `<details id="updates-${esc(i.id)}"><summary>${i.updates.length} update${i.updates.length === 1 ? '' : 's'}</summary>${i.updates.map((u) => `<p><small>${utc(u.posted_at)} · ${esc(u.author)}</small><br>${esc(u.body)}</p>`).join('')}</details>` : ''}
 ${link(i.source_url, 'Source')}</article>`;
 
 const window_ = (m) => `<article><h3>${esc(m.title)}</h3>
@@ -73,18 +73,20 @@ export function renderPage(status, { uptime, incidents, maintenance, messages })
   const real = maintenance.filter((m) => m.time_confidence !== 'modelled');
   const open = [...status.open.incidents, ...status.open.maintenance];
   const { state, text } = status.overall;
+  const recent = incidents.filter((i) => i.resolved_at && new Date(status.generated_at) - new Date(i.resolved_at) < 86_400_000);
+  const recentLine = recent.length ? `<p><a href="#incidents">${recent.length} resolved incident${recent.length === 1 ? '' : 's'} in the last 24 hours</a>. Latest: ${esc(recent[0].title)}, ${utc(recent[0].started_at)}.</p>` : '';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(text)} | Elite Dangerous server status</title>
 <meta name="description" content="Live Elite Dangerous server and Companion API status, with maintenance and incident history.">
 <meta name="theme-color" content="#0b0705"><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css">
-<noscript><meta http-equiv="refresh" content="60"></noscript><script src="/live.js" defer></script></head><body><div class="wrap">
+<noscript><meta http-equiv="refresh" content="60"></noscript><script src="/live.js?v=2" defer></script></head><body><div class="wrap">
 <header class="top"><span class="brand">edstatus.space</span><span id="clock" data-live>${gameDate(new Date(status.generated_at))}, ${new Date(status.generated_at).toISOString().slice(11, 16)} UTC</span></header>
 <div id="notice" role="status" hidden>Connection lost. This page is showing its last reading and will keep trying.</div>
-<main><div class="hero"><div id="overall" class="${state}" data-live><h1>${esc(text)}</h1><p>${DETAIL[state]}</p>${open.map((e) => `<p class="now">${esc(e.title)}</p>`).join('')}</div>${scanner(status.sources)}</div>
+<main><div class="hero"><div id="overall" class="${state}" data-live><h1>${esc(text)}</h1><p>${DETAIL[state]}</p>${open.map((e) => `<p class="now">${esc(e.title)}</p>`).join('')}${recentLine}</div>${scanner(status.sources)}</div>
 <h2>Elite Dangerous services</h2><div class="panel" id="services" data-live>${status.sources.map((s) => row(s, uptime)).join('')}</div>
 <div class="key"><span class="operational">Up</span><span class="maintenance">Some maintenance</span><span class="outage">Degraded or down for part of the day</span><span class="none">No data</span></div>
 <p class="note">Days before 24 December 2026 are worked out from real player activity: docking events and Companion API uploads that players' tools shared through <a href="https://eddn.edcd.io/" rel="noopener">EDDN</a>, archived at <a href="https://edgalaxydata.space/" rel="noopener">edgalaxydata.space</a>. Times are accurate to about five minutes. From 24 December this site checks each service directly. The Legacy API and EDSM have no earlier record.</p>
-<div class="logs"><section><h2>Incidents</h2>${incidents.map(incident).join('') || '<p>None in the last year.</p>'}</section>
+<div class="logs"><section id="incidents" data-live><h2>Incidents</h2>${incidents.map(incident).join('') || '<p>None in the last year.</p>'}</section>
 <section><h2>Maintenance</h2>${real.map(window_).join('') || '<p>None in the last year.</p>'}</section>
 <section class="wide"><h2>Announcements</h2><details><summary>Show the latest ${messages.length} messages</summary>${messages.map(message).join('')}</details></section></div></main>
 <footer class="note">Fan-made and not affiliated with Frontier Developments. Game status comes from Frontier, with EDSM as a community cross-check. Messages may be shortened or paraphrased, so follow the source links for the originals.</footer>

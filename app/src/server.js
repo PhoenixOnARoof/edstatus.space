@@ -1,8 +1,9 @@
 import express from 'express';
 import * as db from './db.js';
 import { PROBES, probe } from './probe.js';
-import { debounced, overall } from './state.js';
+import { debounced, overall, rawState } from './state.js';
 import { renderPage } from './page.js';
+import { tracker } from './incidents.js';
 
 const COMPONENTS = {
   frontier_status: 'game', capi_live: 'companion_live', capi_legacy: 'companion_legacy', edsm: 'edsm_mirror',
@@ -38,10 +39,11 @@ function cached(ttl, fn) {
 
 const getStatus = cached(5_000, currentStatus);
 const getHistory = cached(300_000, async () => {
-  const [uptime, incidents, maintenance, messages] = await Promise.all([
-    db.dailyHistory(90), db.incidents(365), db.maintenance(365), db.messages(12)]);
-  return { uptime, incidents, maintenance, messages };
+  const [uptime, maintenance, messages] = await Promise.all([
+    db.dailyHistory(90), db.maintenance(365), db.messages(12)]);
+  return { uptime, maintenance, messages };
 });
+const getIncidents = cached(5_000, () => db.incidents(365));
 
 const clamp = (v, def, max) => {
   const n = Number.parseInt(v, 10);
@@ -61,8 +63,8 @@ app.use((req, res, next) => {
 app.use(express.static(new URL('../public', import.meta.url).pathname, { index: false, maxAge: '1h' }));
 
 app.get('/', async (req, res) => {
-  const [status, history] = await Promise.all([getStatus(), getHistory()]);
-  res.set('Cache-Control', 'public, max-age=15').send(renderPage(status, history));
+  const [status, history, incidents] = await Promise.all([getStatus(), getHistory(), getIncidents()]);
+  res.set('Cache-Control', 'public, max-age=15').send(renderPage(status, { ...history, incidents }));
 });
 app.get('/healthz', async (req, res) => {
   const { sources } = await getStatus();
@@ -101,12 +103,41 @@ app.use((err, req, res, next) => {
 const timers = new Map();
 let stopping = false;
 
+const trackers = new Map();
+const unsaved = new Map();
+
+// Replays saved readings, so a restart continues an open incident and fills in any that were missed.
+async function startTracker(source) {
+  const [rows, open] = await Promise.all([db.replaySamples(source), db.openCheckIds(source)]);
+  const track = tracker(source);
+  // A bad run already under way at the start of the window has an unknown start, unless it is the open incident.
+  const first = open.length ? 0 : Math.max(rows.findIndex((r) => rawState(r) === 'operational'), 0);
+  for (const row of rows.slice(first)) for (const i of track(row)) unsaved.set(i.id, i);
+  trackers.set(source, track);
+}
+
+async function saveIncidents(source) {
+  for (const [id, incident] of unsaved) {
+    if (!id.startsWith(`check-${source}-`)) continue;
+    await db.saveIncident(incident);
+    if (unsaved.get(id) === incident) unsaved.delete(id);
+    if (incident.status === 'resolved') console.log('incident resolved:', incident.title, incident.started_at);
+  }
+}
+
 async function tick(source) {
   let delay = PROBES[source].every;
   try {
+    if (!trackers.has(source)) await startTracker(source);
+  } catch (err) {
+    console.error(`incident replay ${source}:`, err.message);
+  }
+  try {
     const row = await probe(source);
     delay = Math.max(delay, row.retry);
+    for (const i of trackers.get(source)?.(row) ?? []) unsaved.set(i.id, i);
     await db.insertSample(row);
+    await saveIncidents(source);
   } catch (err) {
     console.error(`poll ${source}:`, err.message);
   }

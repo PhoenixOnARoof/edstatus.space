@@ -17,6 +17,23 @@ export const insertSample = (s) => q(
   [s.sampled_at, s.source, s.http_status, s.reachable, s.api_status, s.api_code, s.message,
     s.latency_ms, s.error_code, s.raw && JSON.stringify(s.raw)]);
 
+export const saveIncident = (i) => q(
+  `INSERT INTO incidents (id, service, kind, severity, status, title, summary, started_at, resolved_at)
+   VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+   ON CONFLICT (id) DO UPDATE SET severity = EXCLUDED.severity, status = EXCLUDED.status, title = EXCLUDED.title,
+     summary = EXCLUDED.summary, resolved_at = EXCLUDED.resolved_at`,
+  [i.id, i.service, i.kind, i.severity, i.status, i.title, i.summary, i.started_at, i.resolved_at]);
+
+// This site's own readings from the last two days, reaching back further if an incident is still open.
+export const replaySamples = (source) => q(
+  `SELECT * FROM status_samples
+   WHERE source = $1 AND origin = 'observed' AND sampled_at >= LEAST(now() - interval '2 days',
+     (SELECT min(started_at) FROM incidents WHERE status <> 'resolved' AND starts_with(id, 'check-' || $1 || '-')))
+   ORDER BY sampled_at`, [source]);
+
+export const openCheckIds = async (source) => (await q(
+  `SELECT id FROM incidents WHERE status <> 'resolved' AND starts_with(id, 'check-' || $1 || '-')`, [source])).map((r) => r.id);
+
 export const recentSamples = () => q(
   `SELECT src.label, s.* FROM sources src
    CROSS JOIN LATERAL (SELECT * FROM status_samples WHERE source = src.source

@@ -8,6 +8,9 @@ async function refresh() {
     const next = new DOMParser().parseFromString(await res.text(), 'text/html');
     for (const el of document.querySelectorAll('[data-live]')) {
       const fresh = next.getElementById(el.id);
+      if (fresh) {
+        for (const d of el.querySelectorAll('details[open][id]')) next.getElementById(d.id)?.setAttribute('open', '');
+      }
       if (fresh && fresh.outerHTML !== el.outerHTML) el.replaceWith(document.importNode(fresh, true));
     }
     document.title = next.title;

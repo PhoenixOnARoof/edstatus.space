@@ -33,11 +33,11 @@ test('raw states follow the document table', () => {
   for (const [row, want] of cases) assert.equal(rawState(row), want, JSON.stringify(row));
 });
 
-test('one failure is held, two are an outage, explicit states are immediate', () => {
+test('one failure shows as degraded, two are an outage, explicit states are immediate', () => {
   const good = s('frontier_status', 200, { status: 'Good', code: 1 });
   const maint = s('frontier_status', 200, { status: 'Maintenance', code: 0 });
   const bad = down('frontier_status');
-  assert.equal(debounced([bad, good]), 'operational');
+  assert.equal(debounced([bad, good]), 'degraded');
   assert.equal(debounced([bad, bad]), 'outage');
   assert.equal(debounced([maint, good]), 'maintenance');
   assert.equal(debounced([]), 'unknown');

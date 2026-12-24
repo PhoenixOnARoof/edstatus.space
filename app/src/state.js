@@ -25,12 +25,12 @@ export function rawState(s) {
   return s.http_status >= 500 ? 'degraded' : 'unknown';
 }
 
-// samples: newest first. A lone failure keeps the previous state; two in a row is an outage.
+// samples: newest first. A lone failure shows as degraded at once; two in a row is an outage.
 export function debounced(samples, now = Date.now()) {
   if (!samples.length || now - new Date(samples[0].sampled_at) > SAMPLE_STALE_MS) return 'unknown';
   const [latest, previous] = samples.map(rawState);
   if (latest !== 'outage') return latest;
-  return previous ?? 'unknown';
+  return previous === 'outage' ? 'outage' : 'degraded';
 }
 
 export function overall(c) {
@@ -38,7 +38,7 @@ export function overall(c) {
   if (c.game === 'outage') return { state: 'outage', text: 'Game servers down' };
   if (c.game === 'maintenance') return { state: 'maintenance', text: 'Maintenance' };
   if (c.game === 'unknown') return { state: 'unknown', text: 'Game server status unknown' };
-  if (c.game === 'degraded') return { state: 'degraded', text: 'Game servers reporting an unusual status' };
+  if (c.game === 'degraded') return { state: 'degraded', text: 'Game servers not responding normally' };
   if (capi.includes('maintenance')) return { state: 'maintenance', text: 'Maintenance: game online, Companion API offline' };
   if (capi.includes('outage')) return { state: 'degraded', text: 'Game online, Companion API unavailable' };
   if (capi.includes('degraded')) return { state: 'degraded', text: 'Game online, Companion API degraded' };
