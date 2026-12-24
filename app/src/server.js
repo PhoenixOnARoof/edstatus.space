@@ -1,0 +1,129 @@
+import express from 'express';
+import * as db from './db.js';
+import { PROBES, probe } from './probe.js';
+import { debounced, overall } from './state.js';
+import { renderPage } from './page.js';
+
+const COMPONENTS = {
+  frontier_status: 'game', capi_live: 'companion_live', capi_legacy: 'companion_legacy', edsm: 'edsm_mirror',
+};
+
+async function currentStatus() {
+  const [rows, open] = await Promise.all([db.recentSamples(), db.openEvents()]);
+  const components = {};
+  const sources = [];
+  for (const [source, name] of Object.entries(COMPONENTS)) {
+    const mine = rows.filter((r) => r.source === source);
+    const state = debounced(mine);
+    components[name] = state;
+    const { raw, ...latest } = mine[0] ?? { source, label: source };
+    sources.push({ ...latest, component: name, state });
+  }
+  return { generated_at: new Date(), overall: overall(components), components, sources, open };
+}
+
+// Shares one in-flight result between callers, so traffic does not multiply database work.
+function cached(ttl, fn) {
+  let at = 0;
+  let value;
+  return () => {
+    if (!value || Date.now() - at > ttl) {
+      at = Date.now();
+      value = fn();
+      value.catch(() => { value = undefined; });
+    }
+    return value;
+  };
+}
+
+const getStatus = cached(5_000, currentStatus);
+const getHistory = cached(300_000, async () => {
+  const [uptime, incidents, maintenance, messages] = await Promise.all([
+    db.dailyHistory(90), db.incidents(365), db.maintenance(365), db.messages(12)]);
+  return { uptime, incidents, maintenance, messages };
+});
+
+const clamp = (v, def, max) => {
+  const n = Number.parseInt(v, 10);
+  return Number.isNaN(n) ? def : Math.min(Math.max(n, 1), max);
+};
+
+const app = express();
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+  });
+  next();
+});
+
+app.use(express.static(new URL('../public', import.meta.url).pathname, { index: false, maxAge: '1h' }));
+
+app.get('/', async (req, res) => {
+  const [status, history] = await Promise.all([getStatus(), getHistory()]);
+  res.set('Cache-Control', 'public, max-age=15').send(renderPage(status, history));
+});
+app.get('/healthz', async (req, res) => {
+  const { sources } = await getStatus();
+  const newest = Math.max(...sources.map((s) => +new Date(s.sampled_at ?? 0)));
+  const ok = Date.now() - newest < 180_000;
+  res.status(ok ? 200 : 503).json({ ok, newest_sample: new Date(newest) });
+});
+app.get('/api/status', async (req, res) => res.json(await getStatus()));
+app.get('/api/incidents', async (req, res) => res.json(await db.incidents(clamp(req.query.days, 90, 3650))));
+app.get('/api/maintenance', async (req, res) => res.json(await db.maintenance(clamp(req.query.days, 180, 3650))));
+app.get('/api/messages', async (req, res) => res.json(await db.messages(clamp(req.query.limit, 50, 200))));
+app.get('/api/history', async (req, res) => res.json(await db.dailyHistory(clamp(req.query.days, 90, 3650))));
+app.get('/api/samples', async (req, res) => {
+  const { source } = req.query;
+  if (typeof source !== 'string' || !Object.hasOwn(PROBES, source)) {
+    return res.status(400).json({ error: `source must be one of ${Object.keys(PROBES).join(', ')}` });
+  }
+  const to = req.query.to ? new Date(req.query.to) : new Date();
+  const from = req.query.from ? new Date(req.query.from) : new Date(to - 86_400_000);
+  const span = to - from;
+  if (!(span > 0 && span <= 400 * 86_400_000)) {
+    return res.status(400).json({ error: 'from and to must be valid dates, in order, at most 400 days apart' });
+  }
+  // Raw rows up to 24 hours; longer ranges are always bucketed, to at most 2000 points.
+  let bucket = req.query.bucket ? clamp(req.query.bucket, 3600, 86_400) : 0;
+  if (!bucket && span > 86_400_000) bucket = 3600;
+  if (bucket) bucket = Math.max(bucket, Math.ceil(span / 1000 / 2000));
+  res.json({ source, from, to, bucket_seconds: bucket || null, samples: await db.samples(source, from, to, bucket) });
+});
+app.use((err, req, res, next) => {
+  console.error(req.method, req.path, err.message);
+  if (res.headersSent) return next(err);
+  res.status(503).json({ error: 'temporarily unavailable' });
+});
+
+const timers = new Map();
+let stopping = false;
+
+async function tick(source) {
+  let delay = PROBES[source].every;
+  try {
+    const row = await probe(source);
+    delay = Math.max(delay, row.retry);
+    await db.insertSample(row);
+  } catch (err) {
+    console.error(`poll ${source}:`, err.message);
+  }
+  if (!stopping) timers.set(source, setTimeout(tick, delay, source));
+}
+
+const server = app.listen(Number(process.env.PORT ?? 8790), process.env.HOST ?? '127.0.0.1', (err) => {
+  if (err) { console.error(err.message); process.exit(1); }
+  console.log('listening on', server.address());
+  if (process.env.POLL !== '0') Object.keys(PROBES).forEach(tick);
+});
+
+for (const signal of ['SIGTERM', 'SIGINT']) {
+  process.on(signal, () => {
+    stopping = true;
+    timers.forEach(clearTimeout);
+    server.close(async () => { await db.pool.end(); process.exit(0); });
+    setTimeout(() => process.exit(0), 5000).unref();
+  });
+}

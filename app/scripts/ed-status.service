@@ -1,0 +1,24 @@
+[Unit]
+Description=Elite Dangerous status page and poller
+After=network-online.target postgresql@18-main.service
+Wants=network-online.target
+
+[Service]
+User=ed_status
+Group=ed_status
+WorkingDirectory=/opt/ed-status/app
+Environment=NODE_ENV=production HOST=127.0.0.1 PORT=8790
+Environment=DATABASE_URL=postgresql://ed_status@/ed_status?host=/var/run/postgresql
+ExecStart=/usr/bin/node src/server.js
+Restart=always
+RestartSec=5
+MemoryMax=512M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,20 @@
+// Refreshes the live parts of the page in place, so open logs and scroll position survive.
+const notice = document.getElementById('notice');
+async function refresh() {
+  if (document.hidden) return;
+  try {
+    const res = await fetch('/', { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+    if (!res.ok) throw new Error(res.status);
+    const next = new DOMParser().parseFromString(await res.text(), 'text/html');
+    for (const el of document.querySelectorAll('[data-live]')) {
+      const fresh = next.getElementById(el.id);
+      if (fresh && fresh.outerHTML !== el.outerHTML) el.replaceWith(document.importNode(fresh, true));
+    }
+    document.title = next.title;
+    notice.hidden = true;
+  } catch {
+    notice.hidden = false;
+  }
+}
+setInterval(refresh, 30000);
+document.addEventListener('visibilitychange', refresh);
