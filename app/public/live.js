@@ -21,3 +21,13 @@ async function refresh() {
 }
 setInterval(refresh, 30000);
 document.addEventListener('visibilitychange', refresh);
+
+// The clock ticks from the device's time. The game calendar runs 1286 years ahead of ours.
+const clock = document.getElementById('clock');
+function tick() {
+  const now = new Date();
+  const date = `${now.getUTCDate()} ${now.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' })} ${now.getUTCFullYear() + 1286}`;
+  clock.textContent = `${date}, ${now.toISOString().slice(11, 19)} UTC`;
+  setTimeout(tick, 1000 - now.getMilliseconds());
+}
+tick();
