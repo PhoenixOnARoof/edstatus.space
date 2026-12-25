@@ -28,35 +28,35 @@ function describe(run, resolvedAt, next) {
     id: `check-${run.source}-${new Date(run.start).toISOString()}`,
     service,
     kind: maintenance ? 'planned' : 'unplanned',
-    severity: maintenance || run.count === 1 ? 'minor' : 'major',
+    severity: maintenance ? 'minor' : 'major',
     status: resolvedAt ? 'resolved' : 'investigating',
-    title: maintenance ? `${name}: maintenance reported`
-      : run.count === 1 ? `${name} failed one check` : `${name} failed ${run.count} checks in a row`,
+    title: maintenance ? `${name}: maintenance reported` : `${name} failed ${run.count} checks in a row`,
     summary: maintenance
       ? `Maintenance was reported on ${checks}, first at ${clock(run.start)}.${end}`
-      : `This site's automatic check failed at ${clock(run.start)}${run.count > 1 ? `, and ${checks} failed in total` : ''}. Reason: ${[...run.reasons].join('; ')}.${end}`,
+      : `This site's automatic check failed at ${clock(run.start)}, and ${checks} failed in total. Reason: ${[...run.reasons].join('; ')}.${end}`,
     started_at: run.start,
     resolved_at: resolvedAt,
   };
 }
 
 // Turns one source's readings, fed oldest first, into incidents: one per unbroken run of bad checks,
-// opened by the first bad check however short the run turns out to be.
+// A failure is reported from its second bad check, dated from the first; maintenance is reported at once.
 export function tracker(source) {
   let run = null;
   return (sample) => {
     const state = rawState(sample);
     const type = state === 'operational' ? null : state === 'maintenance' ? 'maintenance' : 'failure';
     const changed = [];
+    const reportable = () => run.type === 'maintenance' || run.count > 1;
     if (run && run.type !== type) {
-      changed.push(describe(run, sample.sampled_at, type));
+      if (reportable()) changed.push(describe(run, sample.sampled_at, type));
       run = null;
     }
     if (type) {
       run ??= { source, type, start: sample.sampled_at, count: 0, reasons: new Set() };
       run.count += 1;
       if (type === 'failure') run.reasons.add(reason(sample));
-      changed.push(describe(run, null));
+      if (reportable()) changed.push(describe(run, null));
     }
     return changed;
   };

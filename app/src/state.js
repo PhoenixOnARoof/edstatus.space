@@ -25,12 +25,16 @@ export function rawState(s) {
   return s.http_status >= 500 ? 'degraded' : 'unknown';
 }
 
-// samples: newest first. A lone failure shows as degraded at once; two in a row is an outage.
+const failing = (state) => state !== 'operational' && state !== 'maintenance';
+
+// samples: newest first. A lone failure is ignored and the previous reading stands; it takes two in a row to show.
 export function debounced(samples, now = Date.now()) {
   if (!samples.length || now - new Date(samples[0].sampled_at) > SAMPLE_STALE_MS) return 'unknown';
   const [latest, previous] = samples.map(rawState);
-  if (latest !== 'outage') return latest;
-  return previous === 'outage' ? 'outage' : 'degraded';
+  if (!failing(latest)) return latest;
+  if (!previous) return 'unknown';
+  if (!failing(previous)) return previous;
+  return latest === 'outage' && previous !== 'outage' ? 'degraded' : latest;
 }
 
 export function overall(c) {

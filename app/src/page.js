@@ -47,7 +47,7 @@ const scanner = (sources) => `<svg class="scanner" viewBox="0 0 640 385" role="i
 <path class="ship" d="M320 236l11 22-11-5-11 5z"/><g id="contacts" data-live>${sources.map(contact).join('')}</g></svg>`;
 
 const row = (s, uptime) => `<section class="row"><div><h3>${esc(NAMES[s.source])}</h3><div class="state ${s.state}">${s.state}</div>
-<p class="meta">Checked ${s.sampled_at ? `${new Date(s.sampled_at).toISOString().slice(11, 19)} UTC` : 'never'}${s.latency_ms != null ? `, replied in ${s.latency_ms} ms` : ''}${s.error_code ? `, ${esc(s.error_code)}` : ''}</p></div>
+<p class="meta">Checked ${s.sampled_at ? `${new Date(s.sampled_at).toISOString().slice(11, 19)} UTC` : 'never'}${s.latency_ms != null && !s.error_code ? `, replied in ${s.latency_ms} ms` : ''}${s.error_code && s.state !== 'operational' && s.state !== 'maintenance' ? `, ${esc(s.error_code)}` : ''}</p></div>
 <div><div class="bars">${bars(uptime, s.source)}</div><div class="axis meta"><span>90 days ago</span><span>Today</span></div></div></section>`;
 
 const DETAIL = {

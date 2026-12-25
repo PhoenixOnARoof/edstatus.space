@@ -138,6 +138,12 @@ WITH classified AS (
     lead(sampled_at) OVER (PARTITION BY source ORDER BY sampled_at) AS next_at
   FROM status_samples
 ),
+neighbours AS (
+  SELECT *,
+    lag(state) OVER (PARTITION BY source ORDER BY sampled_at) AS previous_state,
+    lead(state) OVER (PARTITION BY source ORDER BY sampled_at) AS next_state
+  FROM classified
+),
 spans AS (
   SELECT
     (sampled_at AT TIME ZONE 'UTC')::date AS day,
@@ -147,7 +153,11 @@ spans AS (
       LEAST(COALESCE(next_at, sampled_at + interval '1 minute'), sampled_at + interval '1 hour')
       - sampled_at
     )) AS seconds
-  FROM classified
+  FROM neighbours
+  -- A single failed check, with a good one either side, is not counted.
+  WHERE NOT (state IN ('down', 'degraded')
+    AND COALESCE(previous_state, 'up') IN ('up', 'maintenance')
+    AND COALESCE(next_state, 'up') IN ('up', 'maintenance'))
 )
 SELECT
   day,
