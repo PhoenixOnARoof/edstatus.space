@@ -82,8 +82,8 @@ export function renderPage(status, { uptime, incidents, maintenance, messages })
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(text)} | Elite Dangerous server status</title>
 <meta name="description" content="Live Elite Dangerous server and Companion API status, with maintenance and incident history.">
-<meta name="theme-color" content="#0b0705"><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css?v=3">
-<noscript><meta http-equiv="refresh" content="60"></noscript><script src="/live.js?v=3" defer></script></head><body><div class="wrap">
+<meta name="theme-color" content="#0b0705"><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css?v=4">
+<noscript><meta http-equiv="refresh" content="60"></noscript><script src="/live.js?v=3" defer></script><script src="/stars.js" defer></script></head><body><div class="wrap">
 <header class="top"><span class="brand">edstatus.space</span><span id="clock">${gameDate(new Date(status.generated_at))}, ${new Date(status.generated_at).toISOString().slice(11, 19)} UTC</span></header>
 <div id="notice" role="status" hidden>Connection lost. This page is showing its last reading and will keep trying.</div>
 <main><div class="hero"><div id="overall" class="${state}" data-live><h1>${esc(text)}</h1><p>${DETAIL[state]}</p>${open.map((e) => `<p class="now">${esc(e.title)}</p>`).join('')}${recentLine}</div>${scanner(status.sources)}</div>
