@@ -10,6 +10,9 @@ const NAMES = {
 
 const duration = (m) => (m < 60 ? `${Math.round(m)} min` : `${Math.floor(m / 60)} h ${Math.round(m % 60)} min`);
 
+// A day with at least this much time degraded or down is shown in red rather than orange.
+const MAJOR_MINUTES = 120;
+
 function bars(uptime, source) {
   const days = new Map(uptime.filter((u) => u.source === source).map((u) => [u.day, u]));
   const today = Date.now();
@@ -17,7 +20,8 @@ function bars(uptime, source) {
     const day = new Date(today - (89 - i) * 86_400_000).toISOString().slice(0, 10);
     const u = days.get(day);
     if (!u) return `<i class="none" title="${day}: no data"></i>`;
-    const cls = u.degraded_or_down_minutes > 0 ? 'outage' : u.maintenance_minutes > 0 ? 'maintenance'
+    const cls = u.degraded_or_down_minutes >= MAJOR_MINUTES ? 'major'
+      : u.degraded_or_down_minutes > 0 ? 'outage' : u.maintenance_minutes > 0 ? 'maintenance'
       : u.up_minutes > u.unknown_minutes ? 'operational' : 'unknown';
     const parts = [[u.maintenance_minutes, 'maintenance'], [u.degraded_or_down_minutes, 'degraded or down'], [u.unknown_minutes, 'no reading']]
       .filter(([m]) => m > 0).map(([m, what]) => `${duration(m)} ${what}`);
@@ -78,13 +82,13 @@ export function renderPage(status, { uptime, incidents, maintenance, messages })
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(text)} | Elite Dangerous server status</title>
 <meta name="description" content="Live Elite Dangerous server and Companion API status, with maintenance and incident history.">
-<meta name="theme-color" content="#0b0705"><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css">
+<meta name="theme-color" content="#0b0705"><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css?v=2">
 <noscript><meta http-equiv="refresh" content="60"></noscript><script src="/live.js?v=3" defer></script></head><body><div class="wrap">
 <header class="top"><span class="brand">edstatus.space</span><span id="clock">${gameDate(new Date(status.generated_at))}, ${new Date(status.generated_at).toISOString().slice(11, 19)} UTC</span></header>
 <div id="notice" role="status" hidden>Connection lost. This page is showing its last reading and will keep trying.</div>
 <main><div class="hero"><div id="overall" class="${state}" data-live><h1>${esc(text)}</h1><p>${DETAIL[state]}</p>${open.map((e) => `<p class="now">${esc(e.title)}</p>`).join('')}${recentLine}</div>${scanner(status.sources)}</div>
 <h2>Elite Dangerous services</h2><div class="panel" id="services" data-live>${status.sources.map((s) => row(s, uptime)).join('')}</div>
-<div class="key"><span class="operational">Up</span><span class="maintenance">Some maintenance</span><span class="outage">Degraded or down for part of the day</span><span class="none">No data</span></div>
+<div class="key"><span class="operational">Up</span><span class="maintenance">Some maintenance</span><span class="outage">Degraded or down for under 2 hours</span><span class="major">Degraded or down for 2 hours or more</span><span class="none">No data</span></div>
 <p class="note">Days before 24 December 2026 are worked out from real player activity: docking events and Companion API uploads that players' tools shared through <a href="https://eddn.edcd.io/" rel="noopener">EDDN</a>, archived at <a href="https://edgalaxydata.space/" rel="noopener">edgalaxydata.space</a>. Times are accurate to about five minutes. From 24 December this site checks each service directly. The Legacy API and EDSM have no earlier record.</p>
 <div class="logs"><section id="incidents" data-live><h2>Incidents</h2>${incidents.map(incident).join('') || '<p>None in the last year.</p>'}</section>
 <section><h2>Maintenance</h2>${real.map(window_).join('') || '<p>None in the last year.</p>'}</section>
