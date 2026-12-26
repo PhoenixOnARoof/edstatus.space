@@ -73,6 +73,15 @@ const window_ = (m) => `<article><h3>${esc(m.title)}</h3>
 const message = (m) => `<article><p class="meta">${utc(m.posted_at)} · ${esc(m.author)} · ${esc(m.incident_title ?? m.maintenance_title)}</p>
 <p>${esc(m.body)}</p>${link(m.source_url, 'Source')}</article>`;
 
+// The newest few stay in view; the rest sit behind an arrow. The id keeps the list open across live refreshes.
+const SHOWN = 3;
+const list = (items, render, id, what) => {
+  if (!items.length) return '<p>None in the last year.</p>';
+  const older = items.slice(SHOWN);
+  return items.slice(0, SHOWN).map(render).join('')
+    + (older.length ? `<details id="${id}"><summary>${older.length} older ${what}</summary>${older.map(render).join('')}</details>` : '');
+};
+
 export function renderPage(status, { uptime, incidents, maintenance, messages }) {
   const real = maintenance.filter((m) => m.time_confidence !== 'modelled');
   const open = [...status.open.incidents, ...status.open.maintenance];
@@ -90,8 +99,8 @@ export function renderPage(status, { uptime, incidents, maintenance, messages })
 <h2>Elite Dangerous services</h2><div class="panel" id="services" data-live>${status.sources.map((s) => row(s, uptime)).join('')}</div>
 <div class="key"><span class="operational">Up</span><span class="maintenance">Some maintenance</span><span class="outage">Degraded or down for under 2 hours</span><span class="major">Degraded or down for 2 hours or more</span><span class="unknown">No reading</span><span class="none">No data</span></div>
 <p class="note">Days before 24 December 2026 are worked out from real player activity: docking events and Companion API uploads that players' tools shared through <a href="https://eddn.edcd.io/" rel="noopener">EDDN</a>, archived at <a href="https://edgalaxydata.space/" rel="noopener">edgalaxydata.space</a>. Times are accurate to about five minutes. From 24 December this site checks each service directly. The Legacy API and EDSM have no earlier record.</p>
-<div class="logs"><section id="incidents" data-live><h2>Incidents</h2>${incidents.map(incident).join('') || '<p>None in the last year.</p>'}</section>
-<section><h2>Maintenance</h2>${real.map(window_).join('') || '<p>None in the last year.</p>'}</section>
+<div class="logs"><section id="incidents" data-live><h2>Incidents</h2>${list(incidents, incident, 'older-incidents', 'incidents')}</section>
+<section><h2>Maintenance</h2>${list(real, window_, 'older-maintenance', 'maintenance entries')}</section>
 <section class="wide"><h2>Announcements</h2><details><summary>Show the latest ${messages.length} messages</summary>${messages.map(message).join('')}</details></section></div></main>
 <footer class="note">Fan-made and not affiliated with Frontier Developments. Game status comes from Frontier, with EDSM as a community cross-check. Messages may be shortened or paraphrased, so follow the source links for the originals.</footer>
 </div></body></html>`;
