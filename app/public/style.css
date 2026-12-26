@@ -42,6 +42,10 @@ h2{font-size:1.15rem;color:var(--hud);margin:0 0 14px}
 .bars .major,.key .major::before{background:linear-gradient(var(--c) 30%,#0000 0 70%,var(--c) 0)}
 .bars .unknown,.key .unknown::before{background:linear-gradient(#0000 40%,var(--c) 0 60%,#0000 0)}
 .note{color:var(--soft);font-size:.875rem;max-width:75ch}
+.traffic{margin-top:52px}#eddn{padding:18px 20px}.rate{margin:0 0 16px}.rate b{font-size:1.6rem}
+.chart{display:flex;gap:10px}.scale{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;min-width:3ch;line-height:1;margin:-.5em 0}
+.chart svg{flex:1;min-width:0;height:160px;overflow:visible}.chart path{fill:none;vector-effect:non-scaling-stroke}.chart .gridline{stroke:#4a270f}.chart .line{stroke:var(--hud);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.chart rect{fill:#0000}.chart rect:hover{fill:#ffd9b81f}.times{margin-left:calc(3ch + 10px)}
 .logs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px 32px;margin-top:52px}
 article{padding:14px 0;border-top:1px solid var(--hud-dim)}article h3{margin:0;font-size:1rem}article p{margin:6px 0;overflow-wrap:anywhere}
 summary{cursor:pointer;color:var(--hud)}summary:hover{color:var(--text)}details{margin:8px 0}.wide{grid-column:1/-1}.wide summary{font-size:1rem}

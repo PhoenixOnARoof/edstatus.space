@@ -4,6 +4,7 @@ import { PROBES, probe } from './probe.js';
 import { debounced, overall, rawState } from './state.js';
 import { renderPage } from './page.js';
 import { tracker } from './incidents.js';
+import { listen } from './eddn.js';
 
 const COMPONENTS = {
   frontier_status: 'game', capi_live: 'companion_live', capi_legacy: 'companion_legacy', edsm: 'edsm_mirror',
@@ -64,7 +65,7 @@ app.use(express.static(new URL('../public', import.meta.url).pathname, { index: 
 
 app.get('/', async (req, res) => {
   const [status, history, incidents] = await Promise.all([getStatus(), getHistory(), getIncidents()]);
-  res.set('Cache-Control', 'public, max-age=15').send(renderPage(status, { ...history, incidents }));
+  res.set('Cache-Control', 'public, max-age=15').send(renderPage(status, { ...history, incidents, eddn: eddn?.points() }));
 });
 app.get('/healthz', async (req, res) => {
   const { sources } = await getStatus();
@@ -101,6 +102,7 @@ app.use((err, req, res, next) => {
 });
 
 const timers = new Map();
+let eddn;
 let stopping = false;
 
 const trackers = new Map();
@@ -147,12 +149,16 @@ async function tick(source) {
 const server = app.listen(Number(process.env.PORT ?? 8790), process.env.HOST ?? '127.0.0.1', (err) => {
   if (err) { console.error(err.message); process.exit(1); }
   console.log('listening on', server.address());
-  if (process.env.POLL !== '0') Object.keys(PROBES).forEach(tick);
+  if (process.env.POLL !== '0') {
+    Object.keys(PROBES).forEach(tick);
+    eddn = listen();
+  }
 });
 
 for (const signal of ['SIGTERM', 'SIGINT']) {
   process.on(signal, () => {
     stopping = true;
+    eddn?.stop();
     timers.forEach(clearTimeout);
     server.close(async () => { await db.pool.end(); process.exit(0); });
     setTimeout(() => process.exit(0), 5000).unref();

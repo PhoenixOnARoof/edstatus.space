@@ -1,3 +1,5 @@
+import { eddnChart } from './chart.js';
+
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const utc = (v) => (v ? `${new Date(v).toISOString().slice(0, 16).replace('T', ' ')} UTC` : 'not known');
 const link = (url, text) => (/^https:\/\//.test(url ?? '') ? `<a href="${esc(url)}" rel="noopener">${esc(text)}</a>` : '');
@@ -82,7 +84,7 @@ const list = (items, render, id, what) => {
     + (older.length ? `<details id="${id}"><summary>${older.length} older ${what}</summary>${older.map(render).join('')}</details>` : '');
 };
 
-export function renderPage(status, { uptime, incidents, maintenance, messages }) {
+export function renderPage(status, { uptime, incidents, maintenance, messages, eddn = [] }) {
   const real = maintenance.filter((m) => m.time_confidence !== 'modelled');
   const open = [...status.open.incidents, ...status.open.maintenance];
   const { state, text } = status.overall;
@@ -91,7 +93,7 @@ export function renderPage(status, { uptime, incidents, maintenance, messages })
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(text)} | Elite Dangerous server status</title>
 <meta name="description" content="Live Elite Dangerous server and Companion API status, with maintenance and incident history.">
-<meta name="theme-color" content="#0b0705"><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css?v=4">
+<meta name="theme-color" content="#0b0705"><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css?v=5">
 <noscript><meta http-equiv="refresh" content="60"></noscript><script src="/live.js?v=3" defer></script><script src="/stars.js" defer></script></head><body><div class="wrap">
 <header class="top"><span class="brand">edstatus.space</span><span id="clock">${gameDate(new Date(status.generated_at))}, ${new Date(status.generated_at).toISOString().slice(11, 19)} UTC</span></header>
 <div id="notice" role="status" hidden>Connection lost. This page is showing its last reading and will keep trying.</div>
@@ -99,6 +101,8 @@ export function renderPage(status, { uptime, incidents, maintenance, messages })
 <h2>Elite Dangerous services</h2><div class="panel" id="services" data-live>${status.sources.map((s) => row(s, uptime)).join('')}</div>
 <div class="key"><span class="operational">Up</span><span class="maintenance">Some maintenance</span><span class="outage">Degraded or down for under 2 hours</span><span class="major">Degraded or down for 2 hours or more</span><span class="unknown">No reading</span><span class="none">No data</span></div>
 <p class="note">Days before 24 December 2026 are worked out from real player activity: docking events and Companion API uploads that players' tools shared through <a href="https://eddn.edcd.io/" rel="noopener">EDDN</a>, archived at <a href="https://edgalaxydata.space/" rel="noopener">edgalaxydata.space</a>. Times are accurate to about five minutes. From 24 December this site checks each service directly. The Legacy API and EDSM have no earlier record.</p>
+<section class="traffic"><h2>Elite Dangerous Data Network</h2><div class="panel" id="eddn" data-live>${eddnChart(eddn, +new Date(status.generated_at))}</div>
+<p class="note">How many messages players' tools are sending through <a href="https://eddn.edcd.io/" rel="noopener">EDDN</a>, averaged over 30 seconds.</p></section>
 <div class="logs"><section id="incidents" data-live><h2>Incidents</h2>${list(incidents, incident, 'older-incidents', 'incidents')}</section>
 <section><h2>Maintenance</h2>${list(real, window_, 'older-maintenance', 'maintenance entries')}</section>
 <section class="wide"><h2>Announcements</h2><details><summary>Show the latest ${messages.length} messages</summary>${messages.map(message).join('')}</details></section></div></main>
