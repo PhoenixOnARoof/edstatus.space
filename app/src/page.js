@@ -21,13 +21,13 @@ function bars(uptime, source) {
   return Array.from({ length: 90 }, (_, i) => {
     const day = new Date(today - (89 - i) * 86_400_000).toISOString().slice(0, 10);
     const u = days.get(day);
-    if (!u) return `<i class="none" title="${day}: no data"></i>`;
+    if (!u) return `<i class="none" data-tip="${day}: no data"></i>`;
     const cls = u.degraded_or_down_minutes >= MAJOR_MINUTES ? 'major'
       : u.degraded_or_down_minutes > 0 ? 'outage' : u.maintenance_minutes > 0 ? 'maintenance'
       : u.up_minutes > u.unknown_minutes ? 'operational' : 'unknown';
     const parts = [[u.maintenance_minutes, 'maintenance'], [u.degraded_or_down_minutes, 'degraded or down'], [u.unknown_minutes, 'no reading']]
       .filter(([m]) => m > 0).map(([m, what]) => `${duration(m)} ${what}`);
-    return `<i class="${cls}${u.inferred ? ' inf' : ''}" title="${day}: ${parts.join(', ') || 'up all day'}${u.inferred ? ' (from player activity)' : ''}"></i>`;
+    return `<i class="${cls}${u.inferred ? ' inf' : ''}" data-tip="${day}: ${parts.join(', ') || 'up all day'}${u.inferred ? ' (from player activity)' : ''}"></i>`;
   }).join('');
 }
 
@@ -93,8 +93,8 @@ export function renderPage(status, { uptime, incidents, maintenance, messages, e
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(text)} | Elite Dangerous server status</title>
 <meta name="description" content="Live Elite Dangerous server and Companion API status, with maintenance and incident history.">
-<meta name="theme-color" content="#0b0705"><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css?v=5">
-<noscript><meta http-equiv="refresh" content="60"></noscript><script src="/live.js?v=3" defer></script><script src="/stars.js" defer></script></head><body><div class="wrap">
+<meta name="theme-color" content="#0b0705"><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css?v=6">
+<noscript><meta http-equiv="refresh" content="60"></noscript><script src="/live.js?v=3" defer></script><script src="/stars.js" defer></script><script src="/tooltip.js" defer></script></head><body><div class="wrap">
 <header class="top"><span class="brand">edstatus.space</span><span id="clock">${gameDate(new Date(status.generated_at))}, ${new Date(status.generated_at).toISOString().slice(11, 19)} UTC</span></header>
 <div id="notice" role="status" hidden>Connection lost. This page is showing its last reading and will keep trying.</div>
 <main><div class="hero"><div id="overall" class="${state}" data-live><h1>${esc(text)}</h1><p>${DETAIL[state]}</p>${open.map((e) => `<p class="now">${esc(e.title)}</p>`).join('')}${recentLine}</div>${scanner(status.sources)}</div>

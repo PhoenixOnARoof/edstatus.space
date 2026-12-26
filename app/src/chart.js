@@ -21,7 +21,7 @@ export function eddnChart(points, now = Date.now()) {
   // A new subpath after a missed reading leaves a gap instead of a made-up line.
   const path = shown.map((p, i) => `${i && p.at - shown[i - 1].at < BUCKET_MS * 2 ? 'L' : 'M'}${x(p.at)} ${y(p.rate)}`).join('');
   const width = (W * BUCKET_MS) / WINDOW_MS;
-  const hits = shown.map((p) => `<rect x="${(x(p.at) - width / 2).toFixed(1)}" y="0" width="${width.toFixed(1)}" height="${H}"><title>${hhmm(p.at)} UTC: ${p.rate.toFixed(1)} messages per second</title></rect>`).join('');
+  const hits = shown.map((p) => `<rect x="${(x(p.at) - width / 2).toFixed(1)}" y="0" width="${width.toFixed(1)}" height="${H}" data-tip="${hhmm(p.at)} UTC: ${p.rate.toFixed(1)} messages per second"/>`).join('');
   const latest = shown.at(-1);
   return `<p class="rate"><b>${latest.rate.toFixed(1)}</b> messages per second <span class="meta">at ${hhmm(latest.at)} UTC</span></p>
 <div class="chart"><div class="scale meta"><span>${top}</span><span>${top / 2}</span><span>0</span></div>
