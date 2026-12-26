@@ -33,7 +33,7 @@ h2{font-size:1.15rem;color:var(--hud);margin:0 0 14px}
 .row h3{margin:0;font-size:1.05rem}.state{color:var(--c);font-weight:700;text-transform:capitalize}.state::before{content:"";display:inline-block;width:.65em;height:.65em;background:var(--c);margin-right:.5em}
 .meta{color:var(--soft);font-size:.875rem;margin:2px 0}
 .bars{display:block;width:100%;height:40px;overflow:visible}.bars g{fill:var(--c)}.bars .hit{fill:#0000}.bars g:hover .hit{stroke:var(--text);vector-effect:non-scaling-stroke}
-.bars .inf{opacity:.72}.axis{display:flex;justify-content:space-between}
+.history{justify-self:end}.bars .inf{opacity:.72}.axis{display:flex;justify-content:space-between}
 .bars .outage,.key .outage{--c:var(--hud)}.major{--c:var(--outage)}
 .key{display:flex;flex-wrap:wrap;gap:4px 20px;margin:14px 0 6px;font-size:.875rem;color:var(--soft)}.key span::before{content:"";display:inline-block;width:.5em;height:1.4em;vertical-align:-.35em;margin-right:.5em;background:var(--c)}
 /* Each status has its own shape, so the bars can be read without telling the colours apart. */
@@ -54,5 +54,5 @@ h2{font-size:1.15rem;color:var(--hud);margin:0 0 14px}
 article{padding:14px 0;border-top:1px solid var(--hud-dim)}article h3{margin:0;font-size:1rem}article p{margin:6px 0;overflow-wrap:anywhere}
 summary{cursor:pointer;color:var(--hud)}summary:hover{color:var(--text)}details{margin:8px 0}.wide{grid-column:1/-1}.wide summary{font-size:1rem}
 footer{margin-top:44px;border-top:1px solid var(--hud-dim);padding-top:16px}
-@media(max-width:780px){.wrap{padding:0 16px 48px}.hero,.logs,.row{grid-template-columns:minmax(0,1fr)}.hero{padding-top:4px}.contact text{font-size:25px}}
+@media(max-width:780px){.wrap{padding:0 16px 48px}.hero,.logs,.row{grid-template-columns:minmax(0,1fr)}.hero{padding-top:4px}.history{justify-self:center}.contact text{font-size:25px}}
 @media(prefers-reduced-motion:reduce){.scanner .ping,.contact.outage rect{animation:none}.scanner .ping{display:none}}

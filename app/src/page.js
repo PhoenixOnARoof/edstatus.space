@@ -58,7 +58,7 @@ const scanner = (sources) => `<svg class="scanner" viewBox="0 0 640 385" role="i
 
 const row = (s, uptime) => `<section class="row"><div><h3>${esc(NAMES[s.source])}</h3><div class="state ${s.state}">${s.state}</div>
 <p class="meta">Checked ${s.sampled_at ? `${new Date(s.sampled_at).toISOString().slice(11, 19)} UTC` : 'never'}${s.latency_ms != null && !s.error_code ? `, replied in ${s.latency_ms} ms` : ''}${s.error_code && s.state !== 'operational' && s.state !== 'maintenance' ? `, ${esc(s.error_code)}` : ''}</p></div>
-<div>${bars(uptime, s.source)}<div class="axis meta"><span>90 days ago</span><span>Today</span></div></div></section>`;
+<div class="history">${bars(uptime, s.source)}<div class="axis meta"><span>90 days ago</span><span>Today</span></div></div></section>`;
 
 const DETAIL = {
   operational: 'Frontier reports the game servers are up.',
@@ -101,8 +101,8 @@ export function renderPage(status, { uptime, incidents, maintenance, messages, e
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(text)} | Elite Dangerous server status</title>
 <meta name="description" content="Live Elite Dangerous server and Companion API status, with maintenance and incident history.">
-<meta name="theme-color" content="#0b0705"><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css?v=7">
-<noscript><meta http-equiv="refresh" content="60"></noscript><script src="/live.js?v=3" defer></script><script src="/stars.js" defer></script><script src="/tooltip.js" defer></script></head><body><div class="wrap">
+<meta name="theme-color" content="#0b0705"><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css?v=8">
+<noscript><meta http-equiv="refresh" content="60"></noscript><script src="/live.js?v=3" defer></script><script src="/stars.js" defer></script><script src="/tooltip.js" defer></script><script src="/bars.js" defer></script></head><body><div class="wrap">
 <header class="top"><span class="brand">edstatus.space</span><span id="clock">${gameDate(new Date(status.generated_at))}, ${new Date(status.generated_at).toISOString().slice(11, 19)} UTC</span></header>
 <div id="notice" role="status" hidden>Connection lost. This page is showing its last reading and will keep trying.</div>
 <main><div class="hero"><div id="overall" class="${state}" data-live><h1>${esc(text)}</h1><p>${DETAIL[state]}</p>${open.map((e) => `<p class="now">${esc(e.title)}</p>`).join('')}${recentLine}</div>${scanner(status.sources)}</div>
