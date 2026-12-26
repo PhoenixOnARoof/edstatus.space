@@ -5,6 +5,7 @@ import { debounced, overall, rawState } from './state.js';
 import { renderPage } from './page.js';
 import { tracker } from './incidents.js';
 import { listen } from './eddn.js';
+import { hostOnline } from './host.js';
 
 const COMPONENTS = {
   frontier_status: 'game', capi_live: 'companion_live', capi_legacy: 'companion_legacy', edsm: 'edsm_mirror',
@@ -137,8 +138,13 @@ async function tick(source) {
   try {
     const row = await probe(source);
     delay = Math.max(delay, row.retry);
-    for (const i of trackers.get(source)?.(row) ?? []) unsaved.set(i.id, i);
-    await db.insertSample(row);
+    // Any reply proves this host is online, so only a check with no reply needs a second opinion.
+    if (!row.reachable && !(await hostOnline())) {
+      console.log(`host issue: ignoring failed ${source} check (${row.error_code}), reference services unreachable too`);
+    } else {
+      for (const i of trackers.get(source)?.(row) ?? []) unsaved.set(i.id, i);
+      await db.insertSample(row);
+    }
     await saveIncidents(source);
   } catch (err) {
     console.error(`poll ${source}:`, err.message);

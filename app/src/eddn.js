@@ -1,5 +1,6 @@
 // Counts messages on the public EDDN relay. Only the number of messages is kept, never their contents.
 import { Subscriber } from 'zeromq';
+import { hostOnline } from './host.js';
 
 const RELAY = 'tcp://eddn.edcd.io:9500';
 export const BUCKET_MS = 30_000;
@@ -14,6 +15,12 @@ export function rateMeter(now = Date.now()) {
   let points = [];
   return {
     add() { count += 1; },
+    count: () => count,
+    // Drops the current interval, leaving a gap rather than a point.
+    skip(at = Date.now()) {
+      count = 0;
+      since = at;
+    },
     roll(at = Date.now()) {
       if (at <= since) return;
       points = [...points.filter((p) => at - p.at < WINDOW_MS), { at, rate: (count * 1000) / (at - since) }];
@@ -26,7 +33,15 @@ export function rateMeter(now = Date.now()) {
 
 export function listen() {
   const meter = rateMeter();
-  const timer = setInterval(() => meter.roll(), BUCKET_MS);
+  const timer = setInterval(async () => {
+    const at = Date.now();
+    if (meter.count() === 0 && !(await hostOnline())) {
+      console.log('host issue: ignoring silent EDDN interval, reference services unreachable too');
+      meter.skip(at);
+    } else {
+      meter.roll(at);
+    }
+  }, BUCKET_MS);
   let socket;
   let stopped = false;
 
