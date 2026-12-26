@@ -1,4 +1,5 @@
 import { eddnChart } from './chart.js';
+import { COMMIT } from './version.js';
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const utc = (v) => (v ? `${new Date(v).toISOString().slice(0, 16).replace('T', ' ')} UTC` : 'not known');
@@ -114,6 +115,6 @@ export function renderPage(status, { uptime, incidents, maintenance, messages, e
 <div class="logs"><section id="incidents" data-live><h2>Incidents</h2>${list(incidents, incident, 'older-incidents', 'incidents')}</section>
 <section><h2>Maintenance</h2>${list(real, window_, 'older-maintenance', 'maintenance entries')}</section>
 <section class="wide"><h2>Announcements</h2><details><summary>Show the latest ${messages.length} messages</summary>${messages.map(message).join('')}</details></section></div></main>
-<footer class="note">Fan-made and not affiliated with Frontier Developments. Game status comes from Frontier, with EDSM as a community cross-check. Messages may be shortened or paraphrased, so follow the source links for the originals.</footer>
+<footer class="note">Fan-made and not affiliated with Frontier Developments. Game status comes from Frontier, with EDSM as a community cross-check. Messages may be shortened or paraphrased, so follow the source links for the originals.${COMMIT ? `<p>Running commit <a href="https://github.com/PhoenixOnARoof/edstatus.space/commit/${COMMIT}" rel="noopener">${COMMIT.slice(0, 7)}</a></p>` : ''}</footer>
 </div></body></html>`;
 }
