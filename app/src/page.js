@@ -15,20 +15,28 @@ const duration = (m) => (m < 60 ? `${Math.round(m)} min` : `${Math.floor(m / 60)
 // A day with at least this much time degraded or down is shown in red rather than orange.
 const MAJOR_MINUTES = 120;
 
+// The bars are one SVG because browsers round narrow boxes to whole pixels, which made some wider than others.
+// Each day is 5 units wide with 2 between. These are the [top, height] pieces that make each status's shape.
+const SHAPES = { maintenance: [[20, 20]], outage: [[0, 20]], major: [[0, 12], [28, 12]], unknown: [[16, 8]] };
+
+const bar = (i, cls, tip) => `<g class="${cls}" data-tip="${tip}"><rect class="hit" x="${i * 7}" width="5" height="40"/>${(SHAPES[cls.split(' ')[0]] ?? [[0, 40]])
+  .map(([y, h]) => `<rect x="${i * 7}" y="${y}" width="5" height="${h}"/>`).join('')}</g>`;
+
 function bars(uptime, source) {
   const days = new Map(uptime.filter((u) => u.source === source).map((u) => [u.day, u]));
   const today = Date.now();
-  return Array.from({ length: 90 }, (_, i) => {
+  const drawn = Array.from({ length: 90 }, (_, i) => {
     const day = new Date(today - (89 - i) * 86_400_000).toISOString().slice(0, 10);
     const u = days.get(day);
-    if (!u) return `<i class="none" data-tip="${day}: no data"></i>`;
+    if (!u) return bar(i, 'none', `${day}: no data`);
     const cls = u.degraded_or_down_minutes >= MAJOR_MINUTES ? 'major'
       : u.degraded_or_down_minutes > 0 ? 'outage' : u.maintenance_minutes > 0 ? 'maintenance'
       : u.up_minutes > u.unknown_minutes ? 'operational' : 'unknown';
     const parts = [[u.maintenance_minutes, 'maintenance'], [u.degraded_or_down_minutes, 'degraded or down'], [u.unknown_minutes, 'no reading']]
       .filter(([m]) => m > 0).map(([m, what]) => `${duration(m)} ${what}`);
-    return `<i class="${cls}${u.inferred ? ' inf' : ''}" data-tip="${day}: ${parts.join(', ') || 'up all day'}${u.inferred ? ' (from player activity)' : ''}"></i>`;
+    return bar(i, `${cls}${u.inferred ? ' inf' : ''}`, `${day}: ${parts.join(', ') || 'up all day'}${u.inferred ? ' (from player activity)' : ''}`);
   }).join('');
+  return `<svg class="bars" viewBox="0 0 628 40" preserveAspectRatio="none">${drawn}</svg>`;
 }
 
 // Fixed places on the scanner disc: where the stalk meets the disc, and how tall it stands.
@@ -50,7 +58,7 @@ const scanner = (sources) => `<svg class="scanner" viewBox="0 0 640 385" role="i
 
 const row = (s, uptime) => `<section class="row"><div><h3>${esc(NAMES[s.source])}</h3><div class="state ${s.state}">${s.state}</div>
 <p class="meta">Checked ${s.sampled_at ? `${new Date(s.sampled_at).toISOString().slice(11, 19)} UTC` : 'never'}${s.latency_ms != null && !s.error_code ? `, replied in ${s.latency_ms} ms` : ''}${s.error_code && s.state !== 'operational' && s.state !== 'maintenance' ? `, ${esc(s.error_code)}` : ''}</p></div>
-<div><div class="bars">${bars(uptime, s.source)}</div><div class="axis meta"><span>90 days ago</span><span>Today</span></div></div></section>`;
+<div>${bars(uptime, s.source)}<div class="axis meta"><span>90 days ago</span><span>Today</span></div></div></section>`;
 
 const DETAIL = {
   operational: 'Frontier reports the game servers are up.',
@@ -93,7 +101,7 @@ export function renderPage(status, { uptime, incidents, maintenance, messages, e
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(text)} | Elite Dangerous server status</title>
 <meta name="description" content="Live Elite Dangerous server and Companion API status, with maintenance and incident history.">
-<meta name="theme-color" content="#0b0705"><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css?v=6">
+<meta name="theme-color" content="#0b0705"><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css?v=7">
 <noscript><meta http-equiv="refresh" content="60"></noscript><script src="/live.js?v=3" defer></script><script src="/stars.js" defer></script><script src="/tooltip.js" defer></script></head><body><div class="wrap">
 <header class="top"><span class="brand">edstatus.space</span><span id="clock">${gameDate(new Date(status.generated_at))}, ${new Date(status.generated_at).toISOString().slice(11, 19)} UTC</span></header>
 <div id="notice" role="status" hidden>Connection lost. This page is showing its last reading and will keep trying.</div>
