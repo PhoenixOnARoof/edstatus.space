@@ -34,6 +34,10 @@ export const replaySamples = (source) => q(
 export const openCheckIds = async (source) => (await q(
   `SELECT id FROM incidents WHERE status <> 'resolved' AND starts_with(id, 'check-' || $1 || '-')`, [source])).map((r) => r.id);
 
+export const openActivityIncident = async () => (await q(
+  `SELECT * FROM incidents WHERE status <> 'resolved' AND starts_with(id, 'check-eddn-')
+   ORDER BY started_at DESC LIMIT 1`))[0];
+
 export const recentSamples = () => q(
   `SELECT src.label, s.* FROM sources src
    CROSS JOIN LATERAL (SELECT * FROM status_samples WHERE source = src.source

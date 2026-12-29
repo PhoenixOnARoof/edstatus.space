@@ -31,7 +31,8 @@ export function rateMeter(now = Date.now()) {
   };
 }
 
-export function listen() {
+// onPoint is given each new reading.
+export function listen(onPoint) {
   const meter = rateMeter();
   const timer = setInterval(async () => {
     const at = Date.now();
@@ -40,6 +41,7 @@ export function listen() {
       meter.skip(at);
     } else {
       meter.roll(at);
+      onPoint?.(meter.points().at(-1));
     }
   }, BUCKET_MS);
   let socket;

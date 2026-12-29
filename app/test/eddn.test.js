@@ -19,3 +19,12 @@ test('the chart leaves a gap for missed readings', () => {
   assert.equal(html.match(/class="line" d="([^"]*)"/)[1].match(/M/g).length, 2);
   assert.match(html, /<b>8\.0<\/b>/);
 });
+
+test('readings during an activity drop are drawn and labelled differently', () => {
+  const points = [30, 60, 90, 120].map((s) => ({ at: s * 1000, rate: s < 90 ? 20 : 3 }));
+  assert.doesNotMatch(eddnChart(points, 120_000), /class="band"/);
+  const html = eddnChart(points, 120_000, [{ started_at: new Date(90_000), resolved_at: null }]);
+  assert.equal(html.match(/class="band"/g).length, 2);
+  assert.equal(html.match(/class="line trouble" d="([^"]*)"/)[1].match(/L/g).length, 2);
+  assert.match(html, /class="rate trouble"/);
+});

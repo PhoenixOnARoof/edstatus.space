@@ -23,12 +23,24 @@ const SHAPES = { maintenance: [[20, 20]], outage: [[0, 20]], major: [[0, 12], [2
 const bar = (i, cls, tip) => `<g class="${cls}" data-tip="${tip}"><rect class="hit" x="${i * 7}" width="5" height="40"/>${(SHAPES[cls.split(' ')[0]] ?? [[0, 40]])
   .map(([y, h]) => `<rect x="${i * 7}" y="${y}" width="5" height="${h}"/>`).join('')}</g>`;
 
-function bars(uptime, source) {
+// Minutes of one UTC day covered by player activity drops.
+function droppedMinutes(incidents, day) {
+  const from = Date.parse(`${day}T00:00:00Z`);
+  return incidents.filter((i) => i.id?.startsWith('check-eddn-')).reduce((total, i) => {
+    const overlap = Math.min(+new Date(i.resolved_at ?? Date.now()), from + 86_400_000) - Math.max(+new Date(i.started_at), from);
+    return total + Math.max(overlap, 0) / 60_000;
+  }, 0);
+}
+
+function bars(uptime, source, incidents) {
   const days = new Map(uptime.filter((u) => u.source === source).map((u) => [u.day, u]));
   const today = Date.now();
   const drawn = Array.from({ length: 90 }, (_, i) => {
     const day = new Date(today - (89 - i) * 86_400_000).toISOString().slice(0, 10);
-    const u = days.get(day);
+    let u = days.get(day);
+    // Drops in player activity count against the game servers. The larger figure avoids counting a time twice.
+    const dropped = source === 'frontier_status' ? droppedMinutes(incidents, day) : 0;
+    if (u && dropped) u = { ...u, degraded_or_down_minutes: Math.max(u.degraded_or_down_minutes, dropped) };
     if (!u) return bar(i, 'none', `${day}: no data`);
     const cls = u.degraded_or_down_minutes >= MAJOR_MINUTES ? 'major'
       : u.degraded_or_down_minutes > 0 ? 'outage' : u.maintenance_minutes > 0 ? 'maintenance'
@@ -57,9 +69,9 @@ const scanner = (sources) => `<svg class="scanner" viewBox="0 0 640 385" role="i
 <g transform="translate(320 250) scale(1 .42)"><circle class="rim" r="300"/><circle class="grid" r="200"/><circle class="grid" r="100"/><path class="grid" d="M-300 0H300M0-300V300M-212-212 212 212M212-212-212 212"/><circle class="ping" r="300"/></g>
 <path class="ship" d="M320 236l11 22-11-5-11 5z"/><g id="contacts" data-live>${sources.map(contact).join('')}</g></svg>`;
 
-const row = (s, uptime) => `<section class="row"><div><h3>${esc(NAMES[s.source])}</h3><div class="state ${s.state}">${s.state}</div>
-<p class="meta">Checked ${s.sampled_at ? `${new Date(s.sampled_at).toISOString().slice(11, 19)} UTC` : 'never'}${s.latency_ms != null && !s.error_code ? `, replied in ${s.latency_ms} ms` : ''}${s.error_code && s.state !== 'operational' && s.state !== 'maintenance' ? `, ${esc(s.error_code)}` : ''}</p></div>
-<div class="history">${bars(uptime, s.source)}<div class="axis meta"><span>90 days ago</span><span>Today</span></div></div></section>`;
+const row = (s, uptime, incidents) => `<section class="row"><div><h3>${esc(NAMES[s.source])}</h3><div class="state ${s.state}">${s.state}</div>
+${s.activity_drop ? '<p class="meta">Frontier reports the servers are up, but player activity has dropped sharply.</p>' : ''}<p class="meta">Checked ${s.sampled_at ? `${new Date(s.sampled_at).toISOString().slice(11, 19)} UTC` : 'never'}${s.latency_ms != null && !s.error_code ? `, replied in ${s.latency_ms} ms` : ''}${s.error_code && s.state !== 'operational' && s.state !== 'maintenance' ? `, ${esc(s.error_code)}` : ''}</p></div>
+<div class="history">${bars(uptime, s.source, incidents)}<div class="axis meta"><span>90 days ago</span><span>Today</span></div></div></section>`;
 
 const DETAIL = {
   operational: 'Frontier reports the game servers are up.',
@@ -102,16 +114,16 @@ export function renderPage(status, { uptime, incidents, maintenance, messages, e
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(text)} | Elite Dangerous server status</title>
 <meta name="description" content="Live Elite Dangerous server and Companion API status, with maintenance and incident history.">
-<meta name="theme-color" content="#0b0705"><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css?v=8">
+<meta name="theme-color" content="#0b0705"><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css?v=9">
 <noscript><meta http-equiv="refresh" content="60"></noscript><script src="/live.js?v=3" defer></script><script src="/stars.js" defer></script><script src="/tooltip.js" defer></script><script src="/bars.js" defer></script></head><body><div class="wrap">
 <header class="top"><span class="brand">edstatus.space</span><span id="clock">${gameDate(new Date(status.generated_at))}, ${new Date(status.generated_at).toISOString().slice(11, 19)} UTC</span></header>
 <div id="notice" role="status" hidden>Connection lost. This page is showing its last reading and will keep trying.</div>
-<main><div class="hero"><div id="overall" class="${state}" data-live><h1>${esc(text)}</h1><p>${DETAIL[state]}</p>${open.map((e) => `<p class="now">${esc(e.title)}</p>`).join('')}${recentLine}</div>${scanner(status.sources)}</div>
-<h2>Elite Dangerous services</h2><div class="panel" id="services" data-live>${status.sources.map((s) => row(s, uptime)).join('')}</div>
+<main><div class="hero"><div id="overall" class="${state}" data-live><h1>${esc(text)}</h1><p>${status.sources.some((s) => s.activity_drop) ? 'Far fewer players than usual are getting through, although Frontier reports the game servers are up.' : DETAIL[state]}</p>${open.map((e) => `<p class="now">${esc(e.title)}</p>`).join('')}${recentLine}</div>${scanner(status.sources)}</div>
+<h2>Elite Dangerous services</h2><div class="panel" id="services" data-live>${status.sources.map((s) => row(s, uptime, incidents)).join('')}</div>
 <div class="key"><span class="operational">Up</span><span class="maintenance">Some maintenance</span><span class="outage">Degraded or down for under 2 hours</span><span class="major">Degraded or down for 2 hours or more</span><span class="unknown">No reading</span><span class="none">No data</span></div>
 <p class="note">Days before 24 December 2026 are worked out from real player activity: docking events and Companion API uploads that players' tools shared through <a href="https://eddn.edcd.io/" rel="noopener">EDDN</a>, archived at <a href="https://edgalaxydata.space/" rel="noopener">edgalaxydata.space</a>. Times are accurate to about five minutes. From 24 December this site checks each service directly. The Legacy API and EDSM have no earlier record.</p>
-<section class="traffic"><h2>Elite Dangerous Data Network</h2><div class="panel" id="eddn" data-live>${eddnChart(eddn, +new Date(status.generated_at))}</div>
-<p class="note">How many messages players' tools are sending through <a href="https://eddn.edcd.io/" rel="noopener">EDDN</a>, averaged over 30 seconds.</p></section>
+<section class="traffic"><h2>Elite Dangerous Data Network</h2><div class="panel" id="eddn" data-live>${eddnChart(eddn, +new Date(status.generated_at), incidents.filter((i) => i.id?.startsWith('check-eddn-')))}</div>
+<p class="note">How many messages players' tools are sending through <a href="https://eddn.edcd.io/" rel="noopener">EDDN</a>, averaged over 30 seconds. A sharp fall that lasts two minutes is treated as a sign of server problems.</p></section>
 <div class="logs"><section id="incidents" data-live><h2>Incidents</h2>${list(incidents, incident, 'older-incidents', 'incidents')}</section>
 <section><h2>Maintenance</h2>${list(real, window_, 'older-maintenance', 'maintenance entries')}</section>
 <section class="wide"><h2>Announcements</h2><details><summary>Show the latest ${messages.length} messages</summary>${messages.map(message).join('')}</details></section></div></main>

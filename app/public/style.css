@@ -45,7 +45,8 @@ h2{font-size:1.15rem;color:var(--hud);margin:0 0 14px}
 .traffic{margin-top:52px}#eddn{padding:18px 20px}.rate{margin:0 0 16px}.rate b{font-size:1.6rem}
 .chart{display:flex;gap:10px}.scale{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;min-width:3ch;line-height:1;margin:-.5em 0}
 .chart svg{flex:1;min-width:0;height:160px;overflow:visible}.chart path{fill:none;vector-effect:non-scaling-stroke}.chart .gridline{stroke:#4a270f}.chart .line{stroke:var(--hud);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
-.chart rect{fill:#0000}.chart rect:hover{fill:#ffd9b81f}.times{margin-left:calc(3ch + 10px)}
+.chart .line.trouble{stroke:var(--outage);stroke-dasharray:6 4;stroke-linecap:butt}.rate.trouble b{color:var(--outage)}.trouble-key{margin:8px 0 0}
+.chart rect{fill:#0000}.chart rect.band{fill:#ff4a3d24}.chart rect:hover{fill:#ffd9b81f}.times{margin-left:calc(3ch + 10px)}
 .tip{position:fixed;z-index:10;pointer-events:none;max-width:min(260px,calc(100vw - 12px));padding:7px 11px;background:#1f1109f5;border:1px solid var(--hud-dim);border-top:2px solid var(--hud);box-shadow:0 6px 20px #000c,0 0 14px #ff7a1433;font-size:.8125rem;line-height:1.4;animation:tip .1s ease-out}
 .tip[hidden]{display:none}.tip b{display:block;color:var(--hud)}
 @keyframes tip{from{opacity:0;transform:translateY(3px)}}

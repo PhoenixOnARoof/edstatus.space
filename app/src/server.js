@@ -5,6 +5,7 @@ import { debounced, overall, rawState } from './state.js';
 import { renderPage } from './page.js';
 import { tracker } from './incidents.js';
 import { listen } from './eddn.js';
+import { activityMonitor } from './activity.js';
 import { hostOnline } from './host.js';
 
 const COMPONENTS = {
@@ -22,7 +23,14 @@ async function currentStatus() {
     const { raw, ...latest } = mine[0] ?? { source, label: source };
     sources.push({ ...latest, component: name, state });
   }
-  return { generated_at: new Date(), overall: overall(components), components, sources, open };
+  let summary = overall(components);
+  // The status API can answer "Good" while players cannot get in, so a collapse in EDDN traffic overrides it.
+  if (components.game === 'operational' && activity?.dropped()) {
+    components.game = 'degraded';
+    Object.assign(sources.find((s) => s.source === 'frontier_status'), { state: 'degraded', activity_drop: true });
+    summary = { state: 'degraded', text: 'Possible server problems' };
+  }
+  return { generated_at: new Date(), overall: summary, components, sources, open };
 }
 
 // Shares one in-flight result between callers, so traffic does not multiply database work.
@@ -104,6 +112,7 @@ app.use((err, req, res, next) => {
 
 const timers = new Map();
 let eddn;
+let activity;
 let stopping = false;
 
 const trackers = new Map();
@@ -125,6 +134,26 @@ async function saveIncidents(source) {
     await db.saveIncident(incident);
     if (unsaved.get(id) === incident) unsaved.delete(id);
     if (incident.status === 'resolved') console.log('incident resolved:', incident.title, incident.started_at);
+  }
+}
+
+const unsavedDrops = new Map();
+
+async function watchActivity(point) {
+  try {
+    activity ??= activityMonitor(await db.openActivityIncident());
+    const { components } = await getStatus();
+    const incident = activity.add(point, { maintenance: components.game === 'maintenance' });
+    if (incident) {
+      unsavedDrops.set(incident.id, incident);
+      console.log(`activity drop ${incident.status}:`, incident.started_at);
+    }
+    for (const [id, waiting] of unsavedDrops) {
+      await db.saveIncident(waiting);
+      unsavedDrops.delete(id);
+    }
+  } catch (err) {
+    console.error('activity:', err.message);
   }
 }
 
@@ -157,7 +186,7 @@ const server = app.listen(Number(process.env.PORT ?? 8790), process.env.HOST ?? 
   console.log('listening on', server.address());
   if (process.env.POLL !== '0') {
     Object.keys(PROBES).forEach(tick);
-    eddn = listen();
+    eddn = listen(watchActivity);
   }
 });
 
