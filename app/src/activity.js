@@ -33,8 +33,27 @@ export function activityMonitor(open) {
   let history = [];
   let run = []; // consecutive readings pointing towards a change
 
-  return {
+  const monitor = {
     dropped: () => Boolean(drop),
+    // Catches up on readings saved before a restart, and returns any incident that still needs saving.
+    replay(saved) {
+      let opened = null;
+      let closedOpen = null;
+      for (const p of saved) {
+        // Readings from before the open incident only say what is usual.
+        if (open && p.at < +new Date(open.started_at)) {
+          if (p.rate > 0 && !p.maintenance) history.push(p.rate);
+          continue;
+        }
+        const incident = monitor.add(p, p);
+        if (!incident) continue;
+        // Other drops that have already ended were recorded at the time.
+        if (incident.id === open?.id) closedOpen = incident;
+        else opened = incident.resolved_at ? null : incident;
+      }
+      // With both, the open one closed and a new drop followed it.
+      return [closedOpen, opened].filter(Boolean);
+    },
     // Takes one reading and returns the incident if it has just opened or closed.
     add({ at, rate }, { maintenance = false } = {}) {
       // Announced maintenance empties the game, so start afresh once it is over.
@@ -72,4 +91,5 @@ export function activityMonitor(open) {
       return null;
     },
   };
+  return monitor;
 }

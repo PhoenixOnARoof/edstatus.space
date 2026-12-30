@@ -41,3 +41,27 @@ test('a restart carries on with the open incident', () => {
   const [closed] = feeder(monitor)(times(4, 19));
   assert.equal(closed.id, opened.id);
 });
+
+const saved = (rates) => rates.map((rate, i) => ({ at: (i + 1) * 30_000, rate, maintenance: false }));
+
+test('saved readings let the detector judge straight after a restart', () => {
+  const monitor = activityMonitor();
+  assert.deepEqual(monitor.replay(saved(times(30, 20))), []);
+  const feed = [31, 32, 33, 34].map((n) => monitor.add({ at: n * 30_000, rate: 2 }));
+  assert.equal(feed[3].status, 'investigating');
+});
+
+test('replay reports a drop still under way but not one that already ended', () => {
+  assert.equal(activityMonitor().replay(saved([...times(30, 20), ...times(10, 2)]))[0].status, 'investigating');
+  assert.deepEqual(activityMonitor().replay(saved([...times(30, 20), ...times(10, 2), ...times(10, 20)])), []);
+});
+
+test('replay closes the open incident only on readings after it began', () => {
+  const rates = saved([...times(30, 20), ...times(10, 2)]);
+  const [opened] = activityMonitor().replay(rates);
+  const still = activityMonitor(opened);
+  assert.deepEqual(still.replay(rates), []);
+  assert.equal(still.dropped(), true);
+  const [closed] = activityMonitor(opened).replay(saved([...times(30, 20), ...times(10, 2), ...times(5, 20)]));
+  assert.deepEqual([closed.id, closed.status], [opened.id, 'resolved']);
+});

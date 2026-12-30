@@ -9,10 +9,11 @@ export const WINDOW_MS = 60 * 60_000;
 const SILENCE_MS = 5 * 60_000;
 
 // Turns a running message count into one messages-per-second point each time it is rolled.
-export function rateMeter(now = Date.now()) {
+// saved: points from before a restart.
+export function rateMeter(now = Date.now(), saved = []) {
   let count = 0;
   let since = now;
-  let points = [];
+  let points = saved.filter((p) => now - p.at < WINDOW_MS);
   return {
     add() { count += 1; },
     count: () => count,
@@ -32,8 +33,8 @@ export function rateMeter(now = Date.now()) {
 }
 
 // onPoint is given each new reading.
-export function listen(onPoint) {
-  const meter = rateMeter();
+export function listen(onPoint, saved) {
+  const meter = rateMeter(Date.now(), saved);
   const timer = setInterval(async () => {
     const at = Date.now();
     if (meter.count() === 0 && !(await hostOnline())) {

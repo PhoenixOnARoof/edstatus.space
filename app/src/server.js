@@ -139,22 +139,41 @@ async function saveIncidents(source) {
 
 const unsavedDrops = new Map();
 
+async function saveDrops(incident) {
+  if (incident) {
+    unsavedDrops.set(incident.id, incident);
+    console.log(`activity drop ${incident.status}:`, incident.started_at);
+  }
+  for (const [id, waiting] of unsavedDrops) {
+    await db.saveIncident(waiting);
+    unsavedDrops.delete(id);
+  }
+}
+
 async function watchActivity(point) {
   try {
     activity ??= activityMonitor(await db.openActivityIncident());
     const { components } = await getStatus();
-    const incident = activity.add(point, { maintenance: components.game === 'maintenance' });
-    if (incident) {
-      unsavedDrops.set(incident.id, incident);
-      console.log(`activity drop ${incident.status}:`, incident.started_at);
-    }
-    for (const [id, waiting] of unsavedDrops) {
-      await db.saveIncident(waiting);
-      unsavedDrops.delete(id);
-    }
+    const maintenance = components.game === 'maintenance';
+    const incident = activity.add(point, { maintenance });
+    await db.saveRate(point, maintenance).catch((err) => console.error('saving EDDN reading:', err.message));
+    await saveDrops(incident);
   } catch (err) {
     console.error('activity:', err.message);
   }
+}
+
+// Picks up the readings from before a restart, so the graph and the detector carry straight on.
+async function startEddn() {
+  let saved = [];
+  try {
+    saved = await db.recentRates();
+    activity = activityMonitor(await db.openActivityIncident());
+    for (const incident of activity.replay(saved)) await saveDrops(incident);
+  } catch (err) {
+    console.error('eddn history:', err.message);
+  }
+  if (!stopping) eddn = listen(watchActivity, saved);
 }
 
 async function tick(source) {
@@ -186,7 +205,7 @@ const server = app.listen(Number(process.env.PORT ?? 8790), process.env.HOST ?? 
   console.log('listening on', server.address());
   if (process.env.POLL !== '0') {
     Object.keys(PROBES).forEach(tick);
-    eddn = listen(watchActivity);
+    startEddn();
   }
 });
 

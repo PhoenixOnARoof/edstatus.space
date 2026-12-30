@@ -3,7 +3,7 @@ BEGIN;
 DROP VIEW IF EXISTS v_source_state_intervals;
 DROP VIEW IF EXISTS v_daily_uptime;
 DROP VIEW IF EXISTS v_latest_status;
-DROP TABLE IF EXISTS incident_updates, incidents, maintenance_windows, status_samples, sources CASCADE;
+DROP TABLE IF EXISTS eddn_rates, incident_updates, incidents, maintenance_windows, status_samples, sources CASCADE;
 
 CREATE TABLE sources (
   source text PRIMARY KEY,
@@ -96,6 +96,12 @@ CREATE TABLE incident_updates (
 CREATE INDEX incident_updates_posted_at_idx ON incident_updates (posted_at DESC);
 CREATE INDEX incident_updates_incident_idx ON incident_updates (incident_id);
 CREATE INDEX incident_updates_maintenance_idx ON incident_updates (maintenance_id);
+
+CREATE TABLE eddn_rates (
+  at timestamptz PRIMARY KEY,
+  rate real NOT NULL,
+  maintenance boolean NOT NULL
+);
 
 CREATE VIEW v_latest_status AS
 SELECT DISTINCT ON (s.source)

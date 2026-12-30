@@ -38,6 +38,16 @@ export const openActivityIncident = async () => (await q(
   `SELECT * FROM incidents WHERE status <> 'resolved' AND starts_with(id, 'check-eddn-')
    ORDER BY started_at DESC LIMIT 1`))[0];
 
+// Readings are kept for a week, so the chart can be widened later.
+export const saveRate = async (p, maintenance) => {
+  await q(`INSERT INTO eddn_rates (at, rate, maintenance) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`,
+    [new Date(p.at), p.rate, maintenance]);
+  await q(`DELETE FROM eddn_rates WHERE at < now() - interval '7 days'`);
+};
+
+export const recentRates = async () => (await q(
+  `SELECT * FROM eddn_rates WHERE at > now() - interval '1 hour' ORDER BY at`)).map((r) => ({ ...r, at: +r.at }));
+
 export const recentSamples = () => q(
   `SELECT src.label, s.* FROM sources src
    CROSS JOIN LATERAL (SELECT * FROM status_samples WHERE source = src.source
